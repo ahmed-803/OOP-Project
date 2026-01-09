@@ -1,0 +1,242 @@
+#include <iostream>
+#include <vector>
+#include <string>
+#include <fstream>   
+using namespace std;
+
+class Student {
+private:
+    string regNo;
+    string department;
+    bool present;
+
+public:
+    Student(string r, string d) {
+        regNo = r;
+        department = d;
+        present = true;
+    }
+
+    string getRegNo() const {
+        return regNo;
+    }
+
+    string getDepartment() const {
+        return department;
+    }
+
+    bool isPresent() const {
+        return present;
+    }
+
+    void markAbsent() {
+        present = false;
+    }
+};
+
+class Seat {
+private:
+    int seatNo;
+    bool occupied;
+    string studentRegNo;
+
+public:
+    Seat(int no) {
+        seatNo = no;
+        occupied = false;
+    }
+
+    bool isOccupied() const {
+        return occupied;
+    }
+
+    int getSeatNo() const {
+        return seatNo;
+    }
+
+    void assignStudent(string reg) {
+        occupied = true;
+        studentRegNo = reg;
+    }
+
+    string getStudentRegNo() const {
+        return studentRegNo;
+    }
+};
+
+class Room {
+private:
+    string roomNo;
+    vector<Seat> seats;
+
+public:
+    Room(string r, int capacity) {
+        roomNo = r;
+        for (int i = 1; i <= capacity; i++) {
+            seats.push_back(Seat(i));
+        }
+    }
+
+    string getRoomNo() const {
+        return roomNo;
+    }
+
+    vector<Seat>& getSeats() {
+        return seats;
+    }
+};
+
+class SeatingRule {
+public:
+    virtual bool canSit(const Student& s, const Seat& seat) = 0;
+    virtual ~SeatingRule() {}
+};
+
+class BasicEligibilityRule : public SeatingRule {
+public:
+    bool canSit(const Student& s, const Seat& seat) override {
+        return s.isPresent() && !seat.isOccupied();
+    }
+};
+
+class AllocationEngine {
+private:
+    vector<SeatingRule*> rules;
+
+public:
+    void addRule(SeatingRule* rule) {
+        rules.push_back(rule);
+    }
+
+    void allocate(vector<Student>& students, vector<Room>& rooms) {
+
+        for (Student& student : students) {
+            if (!student.isPresent())
+                continue;
+
+            bool allocated = false;
+
+            for (Room& room : rooms) {
+                for (Seat& seat : room.getSeats()) {
+
+                    bool allowed = true;
+                    for (SeatingRule* rule : rules) {
+                        if (!rule->canSit(student, seat)) {
+                            allowed = false;
+                            break;
+                        }
+                    }
+
+                    if (allowed) {
+                        seat.assignStudent(student.getRegNo());
+                        allocated = true;
+                        break;
+                    }
+                }
+                if (allocated) break;
+            }
+
+            if (!allocated) {
+                cout << "No seat available for student "
+                    << student.getRegNo() << endl;
+            }
+        }
+    }
+};
+
+int main() {
+
+    int n;
+    cout << "Enter number of students: ";
+    cin >> n;
+
+    vector<Student> students;
+
+    ofstream studentFile("Students.txt");   
+
+    for (int i = 0; i < n; i++) {
+        string reg, dept;
+        cout << "Student " << i + 1 << " Registration No: ";
+        cin >> reg;
+        cout << "Department: ";
+        cin >> dept;
+
+        students.push_back(Student(reg, dept));
+
+        studentFile << reg << " " << dept << endl;   
+    }
+
+    studentFile.close();   
+
+    int absentCount;
+    cout << "Enter number of absent students: ";
+    cin >> absentCount;
+
+    for (int i = 0; i < absentCount; i++) {
+        string reg;
+        cout << "Enter registration no of absent student: ";
+        cin >> reg;
+
+        for (Student& s : students) {
+            if (s.getRegNo() == reg) {
+                s.markAbsent();
+                break;
+            }
+        }
+    }
+
+    int r;
+    cout << "Enter number of rooms: ";
+    cin >> r;
+
+    vector<Room> rooms;
+    for (int i = 0; i < r; i++) {
+        string roomNo;
+        int capacity;
+
+        cout << "Room " << i + 1 << " Number: ";
+        cin >> roomNo;
+        cout << "Room Capacity: ";
+        cin >> capacity;
+
+        rooms.push_back(Room(roomNo, capacity));
+    }
+
+    AllocationEngine engine;
+    engine.addRule(new BasicEligibilityRule());
+
+    engine.allocate(students, rooms);
+
+    ofstream seatingFile("SeatingPlan.txt");   
+
+    cout << " FINAL SEATING PLAN " << endl;
+
+    for (Room& room : rooms) {
+        cout << "Room: " << room.getRoomNo() << endl;
+        seatingFile << "Room: " << room.getRoomNo() << endl;   
+
+        for (Seat& seat : room.getSeats()) {
+            if (seat.isOccupied()) {
+                cout << "Seat " << seat.getSeatNo()
+                    << " -> " << seat.getStudentRegNo() << endl;
+
+                seatingFile << "Seat " << seat.getSeatNo()
+                    << " -> " << seat.getStudentRegNo() << endl;
+            }
+            else {
+                cout << "Seat " << seat.getSeatNo()
+                    << " -> Empty" << endl;
+
+                seatingFile << "Seat " << seat.getSeatNo()
+                    << " -> Empty" << endl;
+            }
+        }
+        seatingFile << endl;
+    }
+
+    seatingFile.close();   
+
+    cout << "\nData saved in files successfully.\n";
+
+    return 0;
+}
